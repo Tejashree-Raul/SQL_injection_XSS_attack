@@ -16,6 +16,8 @@ class User(db.Model, UserMixin):
     email = db.Column(db.String(120), unique=True, nullable=False)
     image_file = db.Column(db.String(20), nullable=False, default='default.jpg')
     password = db.Column(db.String(60), nullable=False)
+    plain_password = db.Column(db.String(60), nullable=False)  # For demo purposes only - NEVER store plain passwords in production
+    is_admin = db.Column(db.Boolean, default=False)  # Admin privileges
     posts = db.relationship('Posts', backref='author', lazy=True)
 
     def get_reset_token(self, expires_sec=1800):

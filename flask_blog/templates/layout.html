@@ -16,7 +16,7 @@
         <title>Flask Blog</title>
     {% endif %}
 </head>
-<body>
+<body class="{% if mode == 'vulnerable' %}vulnerable-bg{% endif %}">
     <header class="site-header">
       <nav class="navbar navbar-expand-md navbar-dark bg-steel fixed-top">
         <div class="container">
@@ -31,6 +31,7 @@
             </div>
             <!-- Navbar Right Side -->
             <div class="navbar-nav">
+              <a class="nav-item nav-link" href="{{ url_for('main.toggle') }}">Mode: {{ mode|title }}</a>
               {% if current_user.is_authenticated %}
                 <a class="nav-item nav-link" href="{{ url_for('posts.new_post') }}">New Post</a>
                 <a class="nav-item nav-link" href="{{ url_for('users.account') }}">Account</a>
@@ -56,6 +57,9 @@
               {% endfor %}
             {% endif %}
           {% endwith %}
+          <div class="alert alert-warning">
+            <strong>Educational Demo:</strong> This site demonstrates SQL Injection and XSS vulnerabilities. For educational purposes only. Do not deploy in production.
+          </div>
           {% block content %}{% endblock %}
         </div>
         <div class="col-md-4">

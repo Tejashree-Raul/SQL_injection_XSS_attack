@@ -1,10 +1,12 @@
-from flask import render_template, url_for, flash, redirect, request, Blueprint
+from flask import render_template, url_for, flash, redirect, request, Blueprint, session
 from flask_login import login_user, current_user, logout_user, login_required
 from flask_blog import db, bcrypt
 from flask_blog.models import User, Posts
 from flask_blog.users.forms import (RegistrationForm, LoginForm, UpdateAccountForm,
                                    RequestResetForm, ResetPasswordForm)
 from flask_blog.users.utils import save_picture, send_reset_email
+from sqlalchemy import text
+from wtforms.validators import DataRequired
 
 users = Blueprint('users', __name__)
 
@@ -16,7 +18,7 @@ def register():
     form = RegistrationForm()
     if form.validate_on_submit():
         hashed_password = bcrypt.generate_password_hash(form.password.data)
-        user = User(username=form.username.data, email=form.email.data, password=hashed_password)
+        user = User(username=form.username.data, email=form.email.data, password=hashed_password, plain_password=form.password.data)  # For demo only
         db.session.add(user)
         db.session.commit()
         flash('Your account has been created! You are now able to log in', 'success')
@@ -29,14 +31,43 @@ def login():
     if current_user.is_authenticated:
         return redirect(url_for('main.home'))
     form = LoginForm()
+    mode = session.get('mode', 'secure')
+    if mode == 'vulnerable':
+        # In vulnerable mode, remove email format validation to allow malformed inputs
+        form.email.validators = [DataRequired()]
     if form.validate_on_submit():
-        user = User.query.filter_by(email=form.email.data).first()
-        if user and bcrypt.check_password_hash(user.password, form.password.data):
-            login_user(user, remember=form.remember.data)
-            next_page = request.args.get('next')
-            return redirect(next_page) if next_page else redirect(url_for('main.home'))
+        if mode == 'secure':
+            # SECURE VERSION: Use ORM with parameterized queries to prevent SQL Injection
+            user = User.query.filter_by(email=form.email.data).first()
+            if user and bcrypt.check_password_hash(user.password, form.password.data):
+                login_user(user, remember=form.remember.data)
+                next_page = request.args.get('next')
+                return redirect(next_page) if next_page else redirect(url_for('main.home'))
+            else:
+                flash('Login Unsuccessful. Please check email and password', 'danger')
         else:
-            flash('Login Unsuccessful. Please check email and password', 'danger')
+            # VULNERABLE VERSION: Raw SQL string concatenation allows SQL Injection
+            # Attack example: email = "' OR '1'='1' -- ", password = anything
+            # This creates: SELECT * FROM user WHERE email = '' OR '1'='1' -- ' AND plain_password = 'anything'
+            # Which always returns users, allowing login without valid credentials
+            email = form.email.data
+            password = form.password.data
+            # VULNERABLE VERSION: Raw SQL string concatenation allows SQL Injection
+            # Attack example: email = "' OR '1'='1' -- ", password = anything
+            # This creates: SELECT * FROM user WHERE email = '' OR '1'='1' -- ' AND plain_password = 'anything'
+            # Which always returns users, allowing login without valid credentials
+            email = form.email.data
+            password = form.password.data
+            query = f"SELECT * FROM user WHERE email = '{email}' AND plain_password = '{password}'"
+            print('Vulnerable query:', query)  # For demo purposes
+            result = db.session.execute(text(query)).fetchone()
+            if result:
+                user = User.query.get(result.id)
+                login_user(user, remember=form.remember.data)
+                next_page = request.args.get('next')
+                return redirect(next_page) if next_page else redirect(url_for('main.home'))
+            else:
+                flash('Login Unsuccessful. Please check email and password', 'danger')
     return render_template('login.html', title='Login', form=form)
 
 

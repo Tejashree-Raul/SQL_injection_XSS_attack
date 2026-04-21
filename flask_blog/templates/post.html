@@ -1,12 +1,13 @@
 {% extends "layout.html" %}
 {% block content %}
+  {% if post.author %}
   <article class="media content-section">
     <img class="rounded-circle article-img" src="{{ url_for('static', filename='profile_pics/' + post.author.image_file) }}">
     <div class="media-body">
       <div class="article-metadata">
         <a class="mr-2" href="{{ url_for('users.user_posts', username=post.author.username) }}">{{ post.author.username }}</a>
         <small class="text-muted">{{ post.date_posted.strftime('%Y-%m-%d') }}</small>
-        {% if post.author == current_user %}
+        {% if post.author == current_user or current_user.is_admin %}
           <div>
             <a class="btn btn-secondary btn-sm mt-1 mb-1" href="{{ url_for('posts.update_post', post_id=post.id) }}">Update</a>
             <button type="button" class="btn btn-danger btn-sm m-1" data-toggle="modal" data-target="#deleteModal">Delete</button>
@@ -14,9 +15,16 @@
         {% endif %}
       </div>
       <h2 class="article-title">{{ post.title }}</h2>
-      <p class="article-content">{{ post.content }}</p>
+      {% if mode == 'vulnerable' %}
+        <!-- VULNERABLE: Using |safe allows XSS by rendering HTML/script without escaping -->
+        <p class="article-content">{{ post.content | safe }}</p>
+      {% else %}
+        <!-- SECURE: Jinja auto-escapes prevents XSS -->
+        <p class="article-content">{{ post.content }}</p>
+      {% endif %}
     </div>
   </article>
+  {% endif %}
   <!-- Modal -->
   <div class="modal fade" id="deleteModal" tabindex="-1" role="dialog" aria-labelledby="deleteModalLabel" aria-hidden="true">
     <div class="modal-dialog" role="document">
